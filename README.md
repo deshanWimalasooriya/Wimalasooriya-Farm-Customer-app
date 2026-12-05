@@ -1,1 +1,2 @@
-# Wimalasooriya-Farm-Customer-app
+# Wimalasooriya-Farm-Mobile-app
+Flutter Mobile application for Wimalasooriya Farm
