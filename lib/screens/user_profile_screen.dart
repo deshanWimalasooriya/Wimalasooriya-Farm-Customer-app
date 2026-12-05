@@ -2,11 +2,17 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/constants/app_assets.dart';
 import '../core/theme/app_colors.dart';
 import '../models/farm_models.dart';
 import '../providers/farm_providers.dart';
 import '../utils/app_snackbar.dart';
+import '../utils/phone_call_helper.dart';
+import '../widgets/loyalty_status_card.dart';
+import 'customer_map_screen.dart';
+import 'login_screen.dart';
+import 'support_chat_screen.dart';
 
 class UserProfileScreen extends ConsumerStatefulWidget {
   const UserProfileScreen({super.key});
@@ -143,17 +149,17 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     }
   }
 
-  void _showChangePasswordDialog(BuildContext context, AppUser user) {
+  void _showChangePasswordDialog(BuildContext outerContext, AppUser user) {
     final newPasswordCtrl = TextEditingController();
     final confirmPasswordCtrl = TextEditingController();
     final passwordFormKey = GlobalKey<FormState>();
     bool isUpdatingPassword = false;
 
     showDialog(
-      context: context,
+      context: outerContext,
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
+          builder: (dialogContext, setDialogState) {
             return AlertDialog(
               backgroundColor: const Color(0xFF16264C),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -243,7 +249,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
 
                           // Global Confirmation AlertDialog before write
                           final confirm = await showDialog<bool>(
-                            context: context,
+                            context: dialogContext,
                             builder: (c) => AlertDialog(
                               backgroundColor: const Color(0xFF16264C),
                               title: const Text('Confirm Password Reset', style: TextStyle(color: Colors.white)),
@@ -281,16 +287,16 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                             }
 
                             if (ctx.mounted) Navigator.pop(ctx);
-                            if (mounted) {
+                            if (outerContext.mounted) {
                               AppSnackBar.showSuccess(
-                                context,
+                                outerContext,
                                 'Password reset successfully! Visible to admin.',
                               );
                             }
                           } catch (e) {
                             setDialogState(() => isUpdatingPassword = false);
-                            if (mounted) {
-                              AppSnackBar.showError(context, 'Notice: $e');
+                            if (outerContext.mounted) {
+                              AppSnackBar.showError(outerContext, 'Notice: $e');
                             }
                           }
                         },
@@ -306,6 +312,57 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     );
   }
 
+  Future<void> _handleLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF16264C),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Confirm Logout',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: const Text(
+          'Are you sure you want to log out of your customer account?',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('CANCEL', style: TextStyle(color: Colors.white60)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFDC2626),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('LOGOUT', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('is_logged_in', false);
+    try {
+      await FirebaseAuth.instance.signOut();
+    } catch (_) {}
+    ref.invalidate(authUserProvider);
+    ref.invalidate(currentUserStreamProvider);
+
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => LoginScreen(onLoginSuccess: () {}),
+        ),
+        (route) => false,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentUserStreamProvider);
@@ -314,7 +371,9 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBackground : AppColors.lightBackgroundWarm,
       appBar: AppBar(
-        title: const Text('User Profile Details', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: isDark ? const Color(0xFF0B1B3D) : AppColors.lightPrimaryNavy,
+        foregroundColor: Colors.white,
+        title: const Text('My Profile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
       ),
       body: userAsync.when(
         data: (user) {
@@ -339,7 +398,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                             border: Border.all(color: AppColors.darkPrimaryGold, width: 3),
                             boxShadow: [
                               BoxShadow(
-                                color: AppColors.darkPrimaryGold.withOpacity(0.3),
+                                color: AppColors.darkPrimaryGold.withValues(alpha: 0.3),
                                 blurRadius: 16,
                                 offset: const Offset(0, 4),
                               ),
@@ -372,7 +431,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                     decoration: BoxDecoration(
-                      color: AppColors.darkPrimaryGold.withOpacity(0.15),
+                      color: AppColors.darkPrimaryGold.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppColors.darkPrimaryGold),
                     ),
@@ -381,7 +440,83 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                       style: const TextStyle(color: AppColors.darkPrimaryGold, fontWeight: FontWeight.bold, fontSize: 12),
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 20),
+
+                  // Executive Loyalty Status, Egg Bag & Claim History
+                  LoyaltyAndEggBagSection(user: user),
+                  const SizedBox(height: 20),
+
+                  // Shop & Delivery Address Card
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF16264C) : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.storefront_rounded, color: AppColors.darkPrimaryGold, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Shop & Delivery Address',
+                                style: TextStyle(
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const CustomerMapScreen()),
+                                );
+                              },
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                foregroundColor: AppColors.darkPrimaryGold,
+                              ),
+                              child: const Text(
+                                'Edit Map',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          user.shopNameOrName,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          (user.shopAddress != null && user.shopAddress!.trim().isNotEmpty)
+                              ? user.shopAddress!.trim()
+                              : 'No delivery address saved yet. Tap "Edit Map" to pin your shop.',
+                          style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
 
                   // Admin Password Visibility Lifecycle Card
                   Container(
@@ -389,7 +524,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                     decoration: BoxDecoration(
                       color: isDark ? const Color(0xFF16264C) : Colors.white,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: AppColors.darkPrimaryGold.withOpacity(0.4)),
+                      border: Border.all(color: AppColors.darkPrimaryGold.withValues(alpha: 0.4)),
                     ),
                     child: Row(
                       children: [
@@ -516,6 +651,83 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
+
+                  // Farm Support Quick Actions (Support Chat + Call Farm)
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const SupportChatScreen()),
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: isDark ? const Color(0xFF86EFAC) : const Color(0xFF166534),
+                            side: BorderSide(
+                              color: const Color(0xFF22C55E).withValues(alpha: 0.5),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: const Icon(Icons.support_agent_rounded, size: 18),
+                          label: const Text(
+                            'Support Chat',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => PhoneCallHelper.callFarm(context),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.darkPrimaryGold,
+                            side: BorderSide(
+                              color: AppColors.darkPrimaryGold.withValues(alpha: 0.6),
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                          icon: const Icon(Icons.call_rounded, size: 18),
+                          label: const Text(
+                            'Call Farm',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Logout Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      onPressed: _handleLogout,
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFFEF4444),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(
+                            color: const Color(0xFFEF4444).withValues(alpha: 0.35),
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.logout_rounded, size: 19),
+                      label: const Text(
+                        'Log Out',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
@@ -558,7 +770,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
         prefixIcon: Icon(icon, color: readOnly ? const Color(0xFF94A3B8) : AppColors.darkPrimaryGold),
         suffixIcon: readOnly ? const Icon(Icons.lock_rounded, color: Color(0xFF94A3B8), size: 18) : null,
         fillColor: readOnly
-            ? (isDark ? const Color(0xFF0B1B3D).withOpacity(0.6) : const Color(0xFFE2E8F0))
+            ? (isDark ? const Color(0xFF0B1B3D).withValues(alpha: 0.6) : const Color(0xFFE2E8F0))
             : (isDark ? const Color(0xFF16264C) : Colors.white),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

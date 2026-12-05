@@ -253,7 +253,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.darkPrimaryGold.withOpacity(0.35),
+                          color: AppColors.darkPrimaryGold.withValues(alpha: 0.35),
                           blurRadius: 36,
                           spreadRadius: 8,
                           offset: const Offset(0, 4),
@@ -288,12 +288,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           color: const Color(0x6616264C),
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.18),
+                            color: Colors.white.withValues(alpha: 0.18),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.25),
+                              color: Colors.black.withValues(alpha: 0.25),
                               blurRadius: 24,
                               offset: const Offset(0, 10),
                             ),

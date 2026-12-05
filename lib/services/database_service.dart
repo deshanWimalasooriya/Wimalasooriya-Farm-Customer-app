@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -24,6 +25,8 @@ class DatabaseService {
   CollectionReference get farmSettingsCollection => _firestore.collection('farm_settings');
   CollectionReference get ordersCollection => _firestore.collection('orders');
   CollectionReference get notificationsCollection => _firestore.collection('notifications');
+  CollectionReference get eggBagClaimsCollection => _firestore.collection('egg_bag_claims');
+  CollectionReference get supportChatsCollection => _firestore.collection('support_chats');
 
   // ==================== USER PROFILE ====================
   Stream<AppUser> streamCurrentUser([String? uid]) {
@@ -103,6 +106,16 @@ class DatabaseService {
 
   // ==================== FARM METRICS ====================
   Stream<FarmMetrics> streamFarmMetrics() {
+    if (FirebaseAuth.instance.currentUser == null) {
+      return Stream.value(
+        FarmMetrics(
+          currentHenCount: 0,
+          todayEggCount: 0,
+          feedPacketStock: 0,
+          unitEggPrice: 40.0,
+        ),
+      );
+    }
     return farmMetricsCollection.doc('current').snapshots().map((doc) {
       if (doc.exists && doc.data() != null) {
         return FarmMetrics.fromMap(doc.data() as Map<String, dynamic>);
@@ -113,7 +126,21 @@ class DatabaseService {
         feedPacketStock: 0,
         unitEggPrice: 40.0,
       );
-    });
+    }).transform(
+      StreamTransformer<FarmMetrics, FarmMetrics>.fromHandlers(
+        handleError: (error, stackTrace, sink) {
+          debugPrint('Farm metrics stream notice: $error');
+          sink.add(
+            FarmMetrics(
+              currentHenCount: 0,
+              todayEggCount: 0,
+              feedPacketStock: 0,
+              unitEggPrice: 40.0,
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Future<void> updateUnitEggPrice(double price) async {
@@ -1208,5 +1235,234 @@ class DatabaseService {
         key: FieldValue.arrayUnion([newItem]),
       });
     }
+  }
+
+  // ==================== LOYALTY & EGG BAG CLAIMS ====================
+  Stream<List<EggBagClaim>> streamCustomerEggBagClaims(String customerId) {
+    if (customerId.isEmpty) return Stream.value([]);
+    return eggBagClaimsCollection
+        .where('customerId', isEqualTo: customerId)
+        .snapshots()
+        .map((snapshot) {
+      final list = snapshot.docs.map((doc) {
+        return EggBagClaim.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+      }).toList();
+      list.sort((a, b) {
+        final aTime = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bTime.compareTo(aTime);
+      });
+      return list;
+    });
+  }
+
+  Future<void> claimEggBag({
+    required String uid,
+    required String customerName,
+    required int claimCount,
+  }) async {
+    if (uid.isEmpty) {
+      throw Exception('Please sign in again to claim free eggs.');
+    }
+    if (claimCount <= 0) {
+      throw Exception('Please enter at least 1 egg to claim.');
+    }
+
+    final safeName = customerName.trim().isNotEmpty ? customerName.trim() : 'Customer';
+    final userRef = usersCollection.doc(uid);
+    final claimRef = eggBagClaimsCollection.doc();
+
+    await _firestore.runTransaction((tx) async {
+      final userSnap = await tx.get(userRef);
+      if (!userSnap.exists || userSnap.data() == null) {
+        throw Exception('Customer account not found.');
+      }
+
+      final data = userSnap.data() as Map<String, dynamic>;
+      final latestEggBagBalance = (data['eggBagBalance'] as num?)?.toInt() ?? 0;
+      final latestTotalClaimed = (data['totalEggBagClaimed'] as num?)?.toInt() ?? 0;
+
+      if (claimCount > latestEggBagBalance) {
+        throw Exception(
+          'Only $latestEggBagBalance free egg${latestEggBagBalance == 1 ? '' : 's'} available in your Egg Bag.',
+        );
+      }
+
+      // Strictly update ONLY eggBagBalance and totalEggBagClaimed.
+      // Admin-managed fields (loyaltyPoints, lifetimeEggsPurchased, loyaltyTier, eggBagCarryOver) are never touched.
+      tx.update(userRef, {
+        'eggBagBalance': latestEggBagBalance - claimCount,
+        'totalEggBagClaimed': latestTotalClaimed + claimCount,
+      });
+
+      tx.set(claimRef, {
+        'customerId': uid,
+        'customerName': safeName,
+        'claimedCount': claimCount,
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  // ==================== REAL-TIME SUPPORT CHAT ====================
+  /// Resolves the customer's support thread ID once:
+  /// 1. Queries `support_chats` where `participantIds` `arrayContains` [uid]
+  ///    (no compound `orderBy` to avoid missing-index errors).
+  /// 2. Picks the most recent customer-category thread (by `lastMessageAt` in Dart).
+  /// 3. Falls back to deterministic `customer_{uid}` if none exists.
+  Future<String> resolveCustomerSupportChatId(String uid) async {
+    if (uid.isEmpty || FirebaseAuth.instance.currentUser == null) {
+      return '';
+    }
+    try {
+      final snapshot = await supportChatsCollection
+          .where('participantIds', arrayContains: uid)
+          .get();
+
+      if (snapshot.docs.isNotEmpty) {
+        final threads = snapshot.docs.map((doc) {
+          return SupportChatThread.fromMap(
+            doc.data() as Map<String, dynamic>,
+            doc.id,
+          );
+        }).toList();
+
+        final customerThreads = threads
+            .where((t) => t.category.trim().toLowerCase() == 'customer')
+            .toList();
+        final pool = customerThreads.isNotEmpty ? customerThreads : threads;
+
+        pool.sort((a, b) {
+          final aTime = a.lastMessageAt ??
+              a.createdAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          final bTime = b.lastMessageAt ??
+              b.createdAt ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          final cmp = bTime.compareTo(aTime);
+          if (cmp != 0) return cmp;
+          if (a.id == 'customer_$uid') return -1;
+          if (b.id == 'customer_$uid') return 1;
+          return 0;
+        });
+
+        final resolved = pool.first.id;
+        debugPrint('[CustomerChat] Resolved existing chatId=$resolved');
+        return resolved;
+      }
+    } catch (e) {
+      debugPrint('[CustomerChat] Thread lookup notice for uid=$uid: $e');
+    }
+
+    final fallbackId = 'customer_$uid';
+    debugPrint('[CustomerChat] Using deterministic chatId=$fallbackId');
+    return fallbackId;
+  }
+
+  Stream<SupportChatThread?> streamCustomerSupportChat(String uid) {
+    if (uid.isEmpty || FirebaseAuth.instance.currentUser == null) {
+      return Stream.value(null);
+    }
+    return supportChatsCollection
+        .where('participantIds', arrayContains: uid)
+        .snapshots()
+        .map<SupportChatThread?>((snapshot) {
+      if (snapshot.docs.isEmpty) return null;
+      final threads = snapshot.docs.map((doc) {
+        return SupportChatThread.fromMap(doc.data() as Map<String, dynamic>, doc.id);
+      }).toList();
+
+      // Prefer customer-category threads (and deterministic customer_{uid} on ties)
+      final customerThreads = threads
+          .where((t) => t.category.trim().toLowerCase() == 'customer')
+          .toList();
+      final pool = customerThreads.isNotEmpty ? customerThreads : threads;
+
+      pool.sort((a, b) {
+        final aTime = a.lastMessageAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = b.lastMessageAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final cmp = bTime.compareTo(aTime);
+        if (cmp != 0) return cmp;
+        if (a.id == 'customer_$uid') return -1;
+        if (b.id == 'customer_$uid') return 1;
+        return 0;
+      });
+      return pool.first;
+    });
+  }
+
+  Stream<List<SupportChatMessage>> streamSupportMessages(String chatId) {
+    if (chatId.isEmpty || FirebaseAuth.instance.currentUser == null) {
+      return Stream.value(const []);
+    }
+    return supportChatsCollection
+        .doc(chatId)
+        .collection('messages')
+        .snapshots()
+        .map((snapshot) {
+      final list = snapshot.docs.map((doc) {
+        return SupportChatMessage.fromMap(doc.data(), doc.id);
+      }).toList();
+      final fallbackNow = DateTime.now();
+      list.sort((a, b) {
+        final aTime = a.createdAt ?? fallbackNow;
+        final bTime = b.createdAt ?? fallbackNow;
+        return bTime.compareTo(aTime); // Newest-first for reverse: true ListView
+      });
+      return list;
+    });
+  }
+
+  Future<String> sendCustomerSupportMessage({
+    required String uid,
+    required String customerName,
+    required String text,
+    String? existingChatId,
+    bool? isFirstMessage,
+  }) async {
+    final cleanText = text.trim();
+    if (cleanText.isEmpty) {
+      throw Exception('Message cannot be empty.');
+    }
+    if (uid.isEmpty || FirebaseAuth.instance.currentUser == null) {
+      throw Exception('Please sign in again to send a message.');
+    }
+
+    final safeName = customerName.trim().isNotEmpty ? customerName.trim() : 'Customer';
+    final chatId = (existingChatId != null && existingChatId.isNotEmpty)
+        ? existingChatId
+        : 'customer_$uid';
+    final chatRef = supportChatsCollection.doc(chatId);
+    final msgRef = chatRef.collection('messages').doc();
+    final creatingParent = isFirstMessage ?? (existingChatId == null || existingChatId.isEmpty);
+
+    // Ensure parent document `support_chats/{chatId}` is created/merged FIRST
+    // so Firestore security rules checking parent participantIds allow the /messages write.
+    final chatData = <String, dynamic>{
+      'title': '$safeName • Support',
+      'category': 'customer',
+      'participantIds': [uid],
+      'participantNames': {uid: safeName},
+      'lastMessage': cleanText,
+      'lastMessageSenderName': safeName,
+      'lastMessageAt': FieldValue.serverTimestamp(),
+      'unreadByAdmin': FieldValue.increment(1),
+      'status': 'open',
+      if (creatingParent) 'createdAt': FieldValue.serverTimestamp(),
+    };
+
+    await chatRef.set(chatData, SetOptions(merge: true));
+    await msgRef.set({
+      'text': cleanText,
+      'senderId': uid,
+      'senderName': safeName,
+      'senderRole': 'customer',
+      'createdAt': FieldValue.serverTimestamp(),
+      'isRead': false,
+    });
+
+    debugPrint('[CustomerChat] Sent message to support_chats/$chatId/messages/${msgRef.id}');
+    return chatId;
   }
 }

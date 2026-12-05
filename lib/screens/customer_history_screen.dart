@@ -87,12 +87,12 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
       try {
         final db = ref.read(databaseServiceProvider);
         await db.cancelCustomerOrder(order.orderId);
-        if (mounted) {
+        if (context.mounted) {
           final shortId = order.orderId.length > 8 ? order.orderId.substring(0, 8) : order.orderId;
           AppSnackBar.showSuccess(context, 'Order #$shortId has been cancelled.');
         }
       } catch (e) {
-        if (mounted) {
+        if (context.mounted) {
           AppSnackBar.showError(context, 'Failed to cancel order: $e');
         }
       }
@@ -194,7 +194,7 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
           previousOrder: order,
           currentUnitPrice: currentUnitPrice,
         );
-        if (mounted) {
+        if (context.mounted) {
           final shortId = newOrderId.length > 8 ? newOrderId.substring(0, 8) : newOrderId;
           AppSnackBar.showSuccess(
             context,
@@ -202,7 +202,7 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
           );
         }
       } catch (e) {
-        if (mounted) {
+        if (context.mounted) {
           AppSnackBar.showError(context, 'Failed to re-order: $e');
         }
       }
@@ -241,7 +241,7 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0B1B3D).withOpacity(0.8) : Colors.white,
+                color: isDark ? const Color(0xFF0B1B3D).withValues(alpha: 0.8) : Colors.white,
                 border: Border(bottom: BorderSide(color: isDark ? Colors.white10 : Colors.black12)),
               ),
               child: SingleChildScrollView(
@@ -349,7 +349,7 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
                   return ListView.separated(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (ctx, index) {
                       final order = filtered[index];
                       final statusColor = _getStatusColor(order.status);
@@ -366,11 +366,11 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
                           color: isDark ? const Color(0xFF16264C) : Colors.white,
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0),
+                            color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.06),
+                              color: Colors.black.withValues(alpha: 0.06),
                               blurRadius: 10,
                               offset: const Offset(0, 3),
                             ),
@@ -400,7 +400,7 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: statusColor.withOpacity(0.16),
+                                    color: statusColor.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(color: statusColor, width: 1),
                                   ),
@@ -480,6 +480,30 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
                               ),
                             ],
 
+                            // Loyalty reward chips on credited completed orders
+                            if (order.loyaltyCredited) ...[
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  _OrderRewardChip(
+                                    icon: Icons.workspace_premium_outlined,
+                                    label:
+                                        '+${formatter.format(order.earnedLoyaltyPoints)} Loyalty Pts',
+                                    isDark: isDark,
+                                  ),
+                                  if (order.earnedBagEggs > 0)
+                                    _OrderRewardChip(
+                                      icon: Icons.egg_alt_outlined,
+                                      label:
+                                          '+${formatter.format(order.earnedBagEggs)} Bag Egg${order.earnedBagEggs == 1 ? '' : 's'}',
+                                      isDark: isDark,
+                                    ),
+                                ],
+                              ),
+                            ],
+
                             // Rejection reason if any
                             if (order.rejectionReason != null && order.rejectionReason!.isNotEmpty) ...[
                               const SizedBox(height: 8),
@@ -537,6 +561,49 @@ class _CustomerHistoryScreenState extends ConsumerState<CustomerHistoryScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _OrderRewardChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isDark;
+
+  const _OrderRewardChip({
+    required this.icon,
+    required this.label,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = isDark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF166534).withValues(alpha: isDark ? 0.25 : 0.10),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: const Color(0xFF22C55E).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: accent),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: accent,
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }

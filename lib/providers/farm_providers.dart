@@ -24,6 +24,18 @@ final currentUserStreamProvider = StreamProvider<AppUser>((ref) {
 });
 
 final farmMetricsStreamProvider = StreamProvider<FarmMetrics>((ref) {
+  final authUserAsync = ref.watch(authUserProvider);
+  final authUser = authUserAsync.value ?? FirebaseAuth.instance.currentUser;
+  if (authUser == null) {
+    return Stream.value(
+      FarmMetrics(
+        currentHenCount: 0,
+        todayEggCount: 0,
+        feedPacketStock: 0,
+        unitEggPrice: 40.0,
+      ),
+    );
+  }
   final db = ref.watch(databaseServiceProvider);
   return db.streamFarmMetrics();
 });
@@ -117,6 +129,33 @@ final customerNotificationsStreamProvider = StreamProvider<List<FarmNotification
 final catalogsStreamProvider = StreamProvider<Map<String, List<CatalogItem>>>((ref) {
   final db = ref.watch(databaseServiceProvider);
   return db.streamCatalogs();
+});
+
+final customerEggBagClaimsStreamProvider = StreamProvider<List<EggBagClaim>>((ref) {
+  final authUserAsync = ref.watch(authUserProvider);
+  final authUser = authUserAsync.value ?? FirebaseAuth.instance.currentUser;
+  if (authUser == null) return Stream.value([]);
+  final db = ref.watch(databaseServiceProvider);
+  return db.streamCustomerEggBagClaims(authUser.uid);
+});
+
+final customerSupportChatStreamProvider = StreamProvider<SupportChatThread?>((ref) {
+  final authUserAsync = ref.watch(authUserProvider);
+  final authUser = authUserAsync.value ?? FirebaseAuth.instance.currentUser;
+  if (authUser == null) return Stream.value(null);
+  final db = ref.watch(databaseServiceProvider);
+  return db.streamCustomerSupportChat(authUser.uid);
+});
+
+final supportMessagesStreamProvider =
+    StreamProvider.family<List<SupportChatMessage>, String>((ref, chatId) {
+  final authUserAsync = ref.watch(authUserProvider);
+  final authUser = authUserAsync.value ?? FirebaseAuth.instance.currentUser;
+  if (authUser == null || chatId.isEmpty) {
+    return Stream.value(const []);
+  }
+  final db = ref.watch(databaseServiceProvider);
+  return db.streamSupportMessages(chatId);
 });
 
 // Expiring vehicles provider (identifies vehicles with documents expiring <= 10 days or expired)

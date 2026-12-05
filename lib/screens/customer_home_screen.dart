@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:intl/intl.dart';
 import '../core/constants/app_assets.dart';
 import '../core/theme/app_colors.dart';
@@ -11,6 +12,7 @@ import 'customer_history_screen.dart';
 import 'customer_map_screen.dart';
 import '../services/update_checker_service.dart';
 import '../utils/app_snackbar.dart';
+import '../widgets/loyalty_quick_rewards_strip.dart';
 
 class CustomerHomeScreen extends ConsumerStatefulWidget {
   final VoidCallback? onLogout;
@@ -95,14 +97,24 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
           children: [
             Icon(Icons.shopping_bag_outlined, color: AppColors.darkPrimaryGold, size: 22),
             SizedBox(width: 8),
-            Text('Confirm Egg Order', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+            Expanded(
+              child: Text(
+                'Confirm Egg Order',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Please verify your order details before placing:', style: TextStyle(color: Colors.white70, fontSize: 13)),
+            const Text(
+              'Please verify your order details before placing:',
+              style: TextStyle(color: Colors.white70, fontSize: 13),
+            ),
             const SizedBox(height: 14),
             _buildConfirmationRow('Egg Quantity:', '${_currencyFormatter.format(_quantity)} Eggs'),
             _buildConfirmationRow('Unit Price:', 'Rs. ${unitPrice.toStringAsFixed(2)}'),
@@ -202,11 +214,13 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
     final currentUserAsync = ref.watch(currentUserStreamProvider);
     final settingsAsync = ref.watch(farmSettingsStreamProvider);
 
+    final firebaseUser =
+        Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
     final user = currentUserAsync.value ??
         AppUser(
-          uid: FirebaseAuth.instance.currentUser?.uid ?? 'guest',
+          uid: firebaseUser?.uid ?? 'guest',
           name: 'Valued Customer',
-          email: FirebaseAuth.instance.currentUser?.email ?? '',
+          email: firebaseUser?.email ?? '',
           role: 'Customer',
         );
 
@@ -278,7 +292,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     decoration: BoxDecoration(
-                      color: bannerColor.withOpacity(0.15),
+                      color: bannerColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: bannerColor, width: 1.2),
                     ),
@@ -330,7 +344,11 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                 }),
               ],
 
-              // Live Price Banner
+              // Compact Loyalty Badge & Egg Bag Quick Strip
+              LoyaltyQuickRewardsStrip(user: user),
+              const SizedBox(height: 14),
+
+              // Live Price Banner (Restored original design)
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
@@ -342,7 +360,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFFC59B27).withOpacity(0.35),
+                      color: const Color(0xFFC59B27).withValues(alpha: 0.35),
                       blurRadius: 12,
                       offset: const Offset(0, 4),
                     ),
@@ -351,35 +369,52 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Row(
-                      children: [
-                        Icon(Icons.trending_up_rounded, color: Color(0xFF0B1B3D), size: 26),
-                        SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Today's Unit Egg Price",
-                              style: TextStyle(
-                                color: Color(0xFF0B1B3D),
-                                fontSize: 12,
-                                fontWeight: FontWeight.bold,
-                              ),
+                    const Expanded(
+                      flex: 3,
+                      child: Row(
+                        children: [
+                          Icon(Icons.trending_up_rounded, color: Color(0xFF0B1B3D), size: 26),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Today's Unit Egg Price",
+                                  style: TextStyle(
+                                    color: Color(0xFF0B1B3D),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  'Standard Commercial Grade',
+                                  style: TextStyle(color: Color(0x990B1B3D), fontSize: 11),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
                             ),
-                            Text(
-                              'Standard Commercial Grade',
-                              style: TextStyle(color: Color(0x990B1B3D), fontSize: 11),
-                            ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
-                    Text(
-                      'Rs. ${unitEggPrice.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        color: Color(0xFF0B1B3D),
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      flex: 2,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          'Rs. ${unitEggPrice.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            color: Color(0xFF0B1B3D),
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -387,18 +422,18 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
               ),
               const SizedBox(height: 18),
 
-              // Order Configuration Card
+              // Order Configuration Card (Exact restored d46e884 design)
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF16264C) : Colors.white,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0),
+                    color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.08),
+                      color: Colors.black.withValues(alpha: 0.08),
                       blurRadius: 14,
                       offset: const Offset(0, 4),
                     ),
@@ -411,9 +446,13 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                       children: [
                         Icon(Icons.inventory_2_outlined, color: AppColors.darkPrimaryGold, size: 20),
                         SizedBox(width: 8),
-                        Text(
-                          'Place Commercial Order',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                        Expanded(
+                          child: Text(
+                            'Place Commercial Order',
+                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ],
                     ),
@@ -427,23 +466,30 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                     // Interactive Quantity Stepper Row
                     Row(
                       children: [
-                        _buildStepperButton(
-                          icon: Icons.remove,
-                          label: '-100',
-                          onPressed: () => _adjustQuantity(-100),
-                          isDark: isDark,
+                        Flexible(
+                          flex: 2,
+                          child: _buildStepperButton(
+                            icon: Icons.remove,
+                            label: '-100',
+                            onPressed: () => _adjustQuantity(-100),
+                            isDark: isDark,
+                          ),
                         ),
                         const SizedBox(width: 6),
-                        _buildStepperButton(
-                          icon: Icons.remove,
-                          label: '-10',
-                          onPressed: () => _adjustQuantity(-10),
-                          isDark: isDark,
+                        Flexible(
+                          flex: 2,
+                          child: _buildStepperButton(
+                            icon: Icons.remove,
+                            label: '-10',
+                            onPressed: () => _adjustQuantity(-10),
+                            isDark: isDark,
+                          ),
                         ),
                         const SizedBox(width: 10),
 
                         // Center Editable Field
                         Expanded(
+                          flex: 5,
                           child: TextField(
                             controller: _quantityController,
                             keyboardType: TextInputType.number,
@@ -456,7 +502,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                             decoration: InputDecoration(
                               filled: true,
                               fillColor: isDark ? const Color(0xFF0B1B3D) : const Color(0xFFF1F5F9),
-                              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                              contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                                 borderSide: BorderSide(
@@ -470,25 +516,34 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                         ),
 
                         const SizedBox(width: 10),
-                        _buildStepperButton(
-                          icon: Icons.add,
-                          label: '+10',
-                          onPressed: () => _adjustQuantity(10),
-                          isDark: isDark,
+                        Flexible(
+                          flex: 2,
+                          child: _buildStepperButton(
+                            icon: Icons.add,
+                            label: '+10',
+                            onPressed: () => _adjustQuantity(10),
+                            isDark: isDark,
+                          ),
                         ),
                         const SizedBox(width: 6),
-                        _buildStepperButton(
-                          icon: Icons.add,
-                          label: '+100',
-                          onPressed: () => _adjustQuantity(100),
-                          isDark: isDark,
+                        Flexible(
+                          flex: 2,
+                          child: _buildStepperButton(
+                            icon: Icons.add,
+                            label: '+100',
+                            onPressed: () => _adjustQuantity(100),
+                            isDark: isDark,
+                          ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
 
                     // Quick Preset Chips
-                    const Text('Quick Select Presets:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w600)),
+                    const Text(
+                      'Quick Select Presets:',
+                      style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11, fontWeight: FontWeight.w600),
+                    ),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -540,13 +595,25 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text('Calculation:', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13)),
-                              Text(
-                                '${_currencyFormatter.format(_quantity)} x Rs. ${unitEggPrice.toStringAsFixed(2)}',
-                                style: TextStyle(
-                                  color: isDark ? Colors.white70 : Colors.black54,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                              const Flexible(
+                                child: Text(
+                                  'Calculation:',
+                                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  '${_currencyFormatter.format(_quantity)} x Rs. ${unitEggPrice.toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white70 : Colors.black54,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
@@ -555,16 +622,29 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
-                                'Total Estimated Cost:',
-                                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                              const Expanded(
+                                flex: 5,
+                                child: Text(
+                                  'Total Estimated Cost:',
+                                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              Text(
-                                'Rs. ${_currencyFormatter.format(calculatedTotal.toInt())}',
-                                style: const TextStyle(
-                                  color: AppColors.darkPrimaryGold,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w900,
+                              const SizedBox(width: 8),
+                              Flexible(
+                                flex: 4,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: Text(
+                                    'Rs. ${_currencyFormatter.format(calculatedTotal.toInt())}',
+                                    style: const TextStyle(
+                                      color: AppColors.darkPrimaryGold,
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -587,27 +667,42 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Row(
-                                children: [
-                                  Icon(Icons.storefront, size: 16, color: AppColors.darkPrimaryGold),
-                                  SizedBox(width: 6),
-                                  Text(
-                                    'Delivery Destination',
-                                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                ],
-                              ),
-                              InkWell(
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => const CustomerMapScreen()),
+                              const Expanded(
+                                flex: 3,
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.storefront, size: 16, color: AppColors.darkPrimaryGold),
+                                    SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Delivery Destination',
+                                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                child: const Text(
-                                  'Change Location',
-                                  style: TextStyle(
-                                    color: AppColors.darkPrimaryGold,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.bold,
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                flex: 2,
+                                child: InkWell(
+                                  onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(builder: (_) => const CustomerMapScreen()),
+                                  ),
+                                  child: const FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      'Change Location',
+                                      style: TextStyle(
+                                        color: AppColors.darkPrimaryGold,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -669,7 +764,7 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
               ),
               const SizedBox(height: 24),
 
-              // View Past Orders Quick Link Card
+              // View Past Orders Quick Link Card (Restored original section)
               InkWell(
                 onTap: () => Navigator.push(
                   context,
@@ -722,17 +817,21 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
       borderRadius: BorderRadius.circular(10),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isDark ? const Color(0xFF0B1B3D) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: isDark ? Colors.white12 : const Color(0xFFCBD5E1)),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isDark ? Colors.white : Colors.black87,
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isDark ? Colors.white : Colors.black87,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),

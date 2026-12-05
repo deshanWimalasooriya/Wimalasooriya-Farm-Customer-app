@@ -8,8 +8,10 @@ import '../theme/theme_provider.dart';
 import '../../providers/farm_providers.dart';
 import '../../screens/customer_history_screen.dart';
 import '../../screens/customer_map_screen.dart';
+import '../../screens/support_chat_screen.dart';
 import '../../screens/user_profile_screen.dart';
 import '../../screens/login_screen.dart';
+import '../../utils/phone_call_helper.dart';
 
 class AppDrawer extends ConsumerWidget {
   final VoidCallback? onLogout;
@@ -253,6 +255,32 @@ class AppDrawer extends ConsumerWidget {
                           MaterialPageRoute(builder: (_) => const UserProfileScreen()),
                         );
                       }
+                    },
+                  ),
+                  _CustomerDrawerTile(
+                    icon: Icons.support_agent_rounded,
+                    label: 'Support Chat',
+                    isSelected: currentRoute == 'support',
+                    isDark: isDark,
+                    onTap: () {
+                      Navigator.pop(context);
+                      if (currentRoute != 'support') {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const SupportChatScreen()),
+                        );
+                      }
+                    },
+                  ),
+                  _CustomerDrawerTile(
+                    icon: Icons.call_rounded,
+                    label: 'Call Farm',
+                    isSelected: false,
+                    isDark: isDark,
+                    onTap: () {
+                      final navigatorContext = Navigator.of(context).context;
+                      Navigator.pop(context);
+                      PhoneCallHelper.callFarm(navigatorContext);
                     },
                   ),
                 ],

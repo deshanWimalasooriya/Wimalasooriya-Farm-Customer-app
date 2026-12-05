@@ -4,7 +4,6 @@ import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_provider.dart';
-import 'services/database_seeder.dart';
 import 'screens/auth_wrapper.dart';
 
 void main() async {
@@ -14,10 +13,8 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
-    // Seed initial collections/documents if empty
-    await DatabaseSeeder.seedIfEmpty();
   } catch (e) {
-    debugPrint('Firebase initialization or seeding notice: $e');
+    debugPrint('Firebase initialization notice: $e');
   }
 
   runApp(
