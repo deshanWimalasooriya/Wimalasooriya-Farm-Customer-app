@@ -43,18 +43,28 @@ It operates as one unified member of the **Wimalasooriya Farms 3-App Firebase Ec
 
 ```mermaid
 flowchart TD
-    A["📱 Shop Opens Customer App"] --> B{"Has Shop Account?"}
-    B -- "No" --> C["📝 Create Shop Account"]
-    B -- "Yes" --> D["🔑 Sign In with Email & Password"]
-    C --> E["🗄️ Firestore: users/uid<br/>role: customer • 0 Points • 0 Egg Bag"]
-    D --> F["🏠 Home Screen & Live Egg Stock"]
-    E --> F
-    F --> G["🛒 Place Commercial Egg Order"]
-    G --> H["🗄️ Firestore: orders/orderId"]
-    H --> I["🏅 Loyalty & Egg Bag Engine<br/>+1 Point per Egg • 1 Free Egg per 100 Bought"]
-    I --> J{"Claim Free Eggs?"}
-    J -- "Yes" --> K["🥚 Atomic Egg Bag Claim<br/>Firestore Transaction to egg_bag_claims"]
-    F --> L["💬 Live Support Chat & One-Tap Call"]
+    A["Shop Launches Customer App"] --> B{"Authenticated Customer?"}
+    B -- "No" --> C["GetStartedScreen / LoginScreen / CustomerRegistrationScreen"]
+    C --> D["FirebaseAuth + users/{uid} Profile & GPS Pin"]
+    B -- "Yes" --> E["CustomerHomeScreen"]
+
+    E --> F["UpdateCheckerService reads farm_settings/main_settings"]
+    E --> G["Live Unit Egg Price & Place Commercial Order Card"]
+    G --> H["Submit Order -> orders/{orderId} & Admin Notification"]
+
+    H --> I["Admin App Accepts & Delivers Order"]
+    I --> J["Loyalty Engine Credits Customer Account"]
+    J --> K["1 Loyalty Point per Egg -> Bronze / Silver / Gold / Platinum"]
+    J --> L["1 Free Egg per 100 Eggs + Carry-Over -> My Egg Bag"]
+
+    L --> M["UserProfileScreen -> LoyaltyAndEggBagSection"]
+    M --> N["Tap Claim Eggs -> Atomic runTransaction"]
+    N --> O["Update users/{uid} eggBagBalance & totalEggBagClaimed"]
+    N --> P["Create egg_bag_claims/{claimId} status: pending"]
+    P --> Q["Admin Fulfills Claim -> Live Status Pill: Fulfilled"]
+
+    E --> R["SupportChatScreen -> support_chats/customer_{uid}"]
+    E --> S["PhoneCallHelper -> Dial contactNumber from farm_settings/main_settings"]
 ```
 
 ---
