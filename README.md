@@ -1,7 +1,7 @@
 <div align="center">
 
 <!-- Animated Wave Header -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0B3D2E,50:198754,100:D4AF37&height=210&section=header&text=Wimalasooriya%20Farms%20Customer%20App&fontSize=34&fontColor=FFFFFF&fontAlignY=38&desc=Commercial%20Egg%20Ordering%2C%20Loyalty%20Rewards%20%26%20Support%20Portal&descSize=16&descAlignY=60&animation=fadeIn" width="100%" alt="Wimalasooriya Farms Customer App Header" />
+<img src="docs/media/header_banner.svg" width="100%" alt="Wimalasooriya Farms Customer App Header" />
 
 <!-- Animated Typing Taglines -->
 <a href="#core-features">
@@ -238,6 +238,6 @@ Wimalasooriya-Farm-Customerx-app/
 <div align="center">
 
 <!-- Animated Wave Footer -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:D4AF37,50:198754,100:0B3D2E&height=120&section=footer&text=Wimalasooriya%20Farms%20%E2%80%A2%20Direct%20Commercial%20Egg%20Portal&fontSize=15&fontColor=FFFFFF&fontAlignY=72" width="100%" alt="Wimalasooriya Farms Footer" />
+<img src="docs/media/footer_banner.svg" width="100%" alt="Wimalasooriya Farms Footer" />
 
 </div>

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 100" width="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Wimalasooriya Farms Footer Banner">
+  <defs>
+    <linearGradient id="footerEmerald" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0B3D2E" />
+      <stop offset="50%" stop-color="#146C4B" />
+      <stop offset="100%" stop-color="#198754" />
+    </linearGradient>
+
+    <linearGradient id="footerGoldShimmer" x1="-100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.2" />
+      <stop offset="50%" stop-color="#F3D06B" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.2" />
+      <animate attributeName="x1" values="-100%;100%" dur="5s" repeatCount="indefinite" />
+      <animate attributeName="x2" values="0%;200%" dur="5s" repeatCount="indefinite" />
+    </linearGradient>
+
+    <clipPath id="footerClip">
+      <rect x="0" y="0" width="1200" height="100" rx="12" ry="12" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#footerClip)">
+    <rect x="0" y="0" width="1200" height="100" fill="url(#footerEmerald)" />
+
+    <!-- Animated subtle top wave layers -->
+    <g opacity="0.28">
+      <path d="M0,26 C200,4 400,48 600,26 C800,4 1000,48 1200,26 C1400,4 1600,48 1800,26 C2000,4 2200,48 2400,26 L2400,0 L0,0 Z" fill="#07281E">
+        <animateTransform attributeName="transform" type="translate" from="0,0" to="-1200,0" dur="13s" repeatCount="indefinite" />
+      </path>
+    </g>
+
+    <g opacity="0.24">
+      <path d="M0,18 C180,34 420,2 600,18 C780,34 1020,2 1200,18 C1380,34 1620,2 1800,18 C1980,34 2220,2 2400,18 L2400,0 L0,0 Z" fill="#D4AF37">
+        <animateTransform attributeName="transform" type="translate" from="-1200,0" to="0,0" dur="10s" repeatCount="indefinite" />
+      </path>
+    </g>
+
+    <!-- Gold accent hairline -->
+    <rect x="470" y="38" width="260" height="2" rx="1" fill="url(#footerGoldShimmer)" />
+
+    <!-- Footer Typography -->
+    <text x="600" y="68" text-anchor="middle" fill="#FFFFFF" font-family="Segoe UI, Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="600" letter-spacing="0.9">
+      Wimalasooriya Farms &#8226; Direct Commercial Egg Portal
+    </text>
+
+    <rect x="1" y="1" width="1198" height="98" rx="11" ry="11" fill="none" stroke="#D4AF37" stroke-opacity="0.32" stroke-width="1.2" />
+  </g>
+</svg>
