@@ -1,3 +1,5 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -268,9 +270,13 @@ class _LoyaltyAndEggBagSectionState
                                 inlineError = null;
                               });
                               try {
+                                final authUid = Firebase.apps.isNotEmpty
+                                    ? (FirebaseAuth.instance.currentUser?.uid ??
+                                        user.uid)
+                                    : user.uid;
                                 final db = ref.read(databaseServiceProvider);
                                 await db.claimEggBag(
-                                  uid: user.uid,
+                                  uid: authUid,
                                   customerName: user.shopNameOrName,
                                   claimCount: selectedCount,
                                 );
@@ -283,13 +289,31 @@ class _LoyaltyAndEggBagSectionState
                                     'Claim request for $selectedCount free egg${selectedCount == 1 ? '' : 's'} submitted!',
                                   );
                                 }
-                              } catch (e) {
+                              } on FirebaseException catch (e) {
+                                debugPrint(
+                                  '[EggBagClaim] Dialog FirebaseException (${e.code}): ${e.message}',
+                                );
+                                final friendly = e.code == 'permission-denied'
+                                    ? 'Permission denied by Firestore rules. Please contact farm support or try again.'
+                                    : 'Unable to submit claim (${e.code}). Please try again.';
                                 if (dialogCtx.mounted) {
                                   setDialogState(() {
                                     isSubmitting = false;
-                                    inlineError = e
-                                        .toString()
-                                        .replaceFirst('Exception: ', '');
+                                    inlineError = friendly;
+                                  });
+                                }
+                                if (context.mounted) {
+                                  AppSnackBar.showError(context, friendly);
+                                }
+                              } catch (e) {
+                                debugPrint('[EggBagClaim] Dialog error: $e');
+                                final friendly = e
+                                    .toString()
+                                    .replaceFirst('Exception: ', '');
+                                if (dialogCtx.mounted) {
+                                  setDialogState(() {
+                                    isSubmitting = false;
+                                    inlineError = friendly;
                                   });
                                 }
                                 if (context.mounted) {
@@ -353,7 +377,7 @@ class _LoyaltyAndEggBagSectionState
     final claims = claimsAsync.value ?? const <EggBagClaim>[];
     final pendingClaims = claims.where((c) => c.isPending).toList();
     final pendingTotalEggs =
-        pendingClaims.fold<int>(0, (sum, c) => sum + c.claimedCount);
+        pendingClaims.fold<int>(0, (total, c) => total + c.claimedCount);
 
     final cardBg = isDark ? const Color(0xFF0F222D) : Colors.white;
     final cardBorder = isDark

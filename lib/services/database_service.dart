@@ -1239,9 +1239,12 @@ class DatabaseService {
 
   // ==================== LOYALTY & EGG BAG CLAIMS ====================
   Stream<List<EggBagClaim>> streamCustomerEggBagClaims(String customerId) {
-    if (customerId.isEmpty) return Stream.value([]);
+    final authUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    if (customerId.isEmpty || authUid.isEmpty || customerId != authUid) {
+      return Stream.value([]);
+    }
     return eggBagClaimsCollection
-        .where('customerId', isEqualTo: customerId)
+        .where('customerId', isEqualTo: authUid)
         .snapshots()
         .map((snapshot) {
       final list = snapshot.docs.map((doc) {
@@ -1261,48 +1264,76 @@ class DatabaseService {
     required String customerName,
     required int claimCount,
   }) async {
-    if (uid.isEmpty) {
+    final authUid = FirebaseAuth.instance.currentUser?.uid;
+    if (authUid == null || authUid.isEmpty) {
       throw Exception('Please sign in again to claim free eggs.');
+    }
+    if (uid.isNotEmpty && uid != authUid) {
+      debugPrint(
+        '[EggBagClaim] UID mismatch: passed=$uid vs auth=$authUid; using auth UID.',
+      );
     }
     if (claimCount <= 0) {
       throw Exception('Please enter at least 1 egg to claim.');
     }
 
     final safeName = customerName.trim().isNotEmpty ? customerName.trim() : 'Customer';
-    final userRef = usersCollection.doc(uid);
+    final userRef = usersCollection.doc(authUid);
     final claimRef = eggBagClaimsCollection.doc();
 
-    await _firestore.runTransaction((tx) async {
-      final userSnap = await tx.get(userRef);
-      if (!userSnap.exists || userSnap.data() == null) {
-        throw Exception('Customer account not found.');
-      }
+    try {
+      await _firestore.runTransaction((tx) async {
+        final userSnap = await tx.get(userRef);
+        if (!userSnap.exists || userSnap.data() == null) {
+          throw Exception('Customer account not found.');
+        }
 
-      final data = userSnap.data() as Map<String, dynamic>;
-      final latestEggBagBalance = (data['eggBagBalance'] as num?)?.toInt() ?? 0;
-      final latestTotalClaimed = (data['totalEggBagClaimed'] as num?)?.toInt() ?? 0;
+        final data = userSnap.data() as Map<String, dynamic>;
+        final latestEggBagBalance = (data['eggBagBalance'] as num?)?.toInt() ?? 0;
+        final latestTotalClaimed = (data['totalEggBagClaimed'] as num?)?.toInt() ?? 0;
 
-      if (claimCount > latestEggBagBalance) {
-        throw Exception(
-          'Only $latestEggBagBalance free egg${latestEggBagBalance == 1 ? '' : 's'} available in your Egg Bag.',
+        if (claimCount > latestEggBagBalance) {
+          throw Exception(
+            'Only $latestEggBagBalance free egg${latestEggBagBalance == 1 ? '' : 's'} available in your Egg Bag.',
+          );
+        }
+
+        final nextBalance = latestEggBagBalance - claimCount;
+        final nextTotalClaimed = latestTotalClaimed + claimCount;
+        final userUpdatePayload = <String, dynamic>{
+          'eggBagBalance': nextBalance,
+          'totalEggBagClaimed': nextTotalClaimed,
+        };
+        final claimPayload = <String, dynamic>{
+          'customerId': authUid,
+          'customerName': safeName,
+          'claimedCount': claimCount,
+          'status': 'pending',
+          'createdAt': FieldValue.serverTimestamp(),
+        };
+
+        debugPrint(
+          '[EggBagClaim] Committing transaction -> '
+          'update ${userRef.path}: $userUpdatePayload | '
+          'create ${claimRef.path}: {customerId: $authUid, customerName: $safeName, claimedCount: $claimCount, status: pending}',
         );
-      }
 
-      // Strictly update ONLY eggBagBalance and totalEggBagClaimed.
-      // Admin-managed fields (loyaltyPoints, lifetimeEggsPurchased, loyaltyTier, eggBagCarryOver) are never touched.
-      tx.update(userRef, {
-        'eggBagBalance': latestEggBagBalance - claimCount,
-        'totalEggBagClaimed': latestTotalClaimed + claimCount,
+        // Strictly update ONLY eggBagBalance and totalEggBagClaimed.
+        // Admin-managed fields (loyaltyPoints, lifetimeEggsPurchased, loyaltyTier, eggBagCarryOver) are never touched.
+        tx.update(userRef, userUpdatePayload);
+        tx.set(claimRef, claimPayload);
       });
-
-      tx.set(claimRef, {
-        'customerId': uid,
-        'customerName': safeName,
-        'claimedCount': claimCount,
-        'status': 'pending',
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    });
+      debugPrint('[EggBagClaim] Transaction succeeded: ${claimRef.path}');
+    } on FirebaseException catch (e) {
+      debugPrint(
+        '[EggBagClaim] FirebaseException (${e.code}): ${e.message} '
+        '[userPath=${userRef.path}, claimPath=${claimRef.path}]',
+      );
+      rethrow;
+    } catch (e) {
+      debugPrint('[EggBagClaim] Error: $e');
+      rethrow;
+    }
   }
 
   // ==================== REAL-TIME SUPPORT CHAT ====================
