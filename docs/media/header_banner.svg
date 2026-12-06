@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 240" width="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Wimalasooriya Farms — Commercial Customer &amp; Loyalty App">
+  <defs>
+    <!-- Deep forest emerald gradient -->
+    <linearGradient id="bgEmerald" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B3D2E" />
+      <stop offset="55%" stop-color="#115940" />
+      <stop offset="100%" stop-color="#198754" />
+    </linearGradient>
+
+    <!-- Subtle gold shimmer accent gradient -->
+    <linearGradient id="goldShimmer" x1="-100%" y1="0%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.15" />
+      <stop offset="45%" stop-color="#F3D06B" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#FFF3C4" stop-opacity="1" />
+      <stop offset="65%" stop-color="#D4AF37" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#D4AF37" stop-opacity="0.15" />
+      <animate attributeName="x1" values="-100%;100%" dur="4.5s" repeatCount="indefinite" />
+      <animate attributeName="x2" values="0%;200%" dur="4.5s" repeatCount="indefinite" />
+    </linearGradient>
+
+    <!-- Soft ambient gold radial highlight -->
+    <radialGradient id="topGlow" cx="50%" cy="15%" r="60%">
+      <stop offset="0%" stop-color="#D4AF37" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0B3D2E" stop-opacity="0" />
+    </radialGradient>
+
+    <clipPath id="bannerClip">
+      <rect x="0" y="0" width="1200" height="240" rx="14" ry="14" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#bannerClip)">
+    <!-- Base emerald backdrop -->
+    <rect x="0" y="0" width="1200" height="240" fill="url(#bgEmerald)" />
+    <rect x="0" y="0" width="1200" height="240" fill="url(#topGlow)" />
+
+    <!-- Subtle geometric grid / crest lines -->
+    <circle cx="130" cy="40" r="140" fill="none" stroke="#D4AF37" stroke-opacity="0.08" stroke-width="1.5" />
+    <circle cx="1070" cy="50" r="160" fill="none" stroke="#FFFFFF" stroke-opacity="0.06" stroke-width="1.5" />
+
+    <!-- Animated Wave Layer 1 (Back, dark emerald) -->
+    <g opacity="0.32">
+      <path d="M0,165 C200,125 400,205 600,165 C800,125 1000,205 1200,165 C1400,125 1600,205 1800,165 C2000,125 2200,205 2400,165 L2400,240 L0,240 Z" fill="#07281E">
+        <animateTransform attributeName="transform" type="translate" from="0,0" to="-1200,0" dur="14s" repeatCount="indefinite" />
+      </path>
+    </g>
+
+    <!-- Animated Wave Layer 2 (Mid, gold-tinted highlight) -->
+    <g opacity="0.28">
+      <path d="M0,182 C150,152 350,212 600,182 C850,152 1050,212 1200,182 C1350,152 1550,212 1800,182 C2050,152 2250,212 2400,182 L2400,240 L0,240 Z" fill="#D4AF37">
+        <animateTransform attributeName="transform" type="translate" from="-1200,0" to="0,0" dur="11s" repeatCount="indefinite" />
+      </path>
+    </g>
+
+    <!-- Animated Wave Layer 3 (Front, crisp light emerald/white mist) -->
+    <g opacity="0.16">
+      <path d="M0,198 C220,174 380,224 600,198 C820,174 980,224 1200,198 C1420,174 1580,224 1800,198 C2020,174 2180,224 2400,198 L2400,240 L0,240 Z" fill="#FFFFFF">
+        <animateTransform attributeName="transform" type="translate" from="0,0" to="-1200,0" dur="8.5s" repeatCount="indefinite" />
+      </path>
+    </g>
+
+    <!-- Subtle animated gold shimmer divider rule -->
+    <rect x="440" y="132" width="320" height="2.5" rx="1.25" fill="url(#goldShimmer)" />
+
+    <!-- Crisp Typography -->
+    <text x="600" y="88" text-anchor="middle" fill="#FFFFFF" font-family="Segoe UI, Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="44" font-weight="700" letter-spacing="0.8">
+      Wimalasooriya Farms
+    </text>
+
+    <text x="600" y="164" text-anchor="middle" fill="#F1F5F9" font-family="Segoe UI, Inter, -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="18" font-weight="500" letter-spacing="1.2">
+      Commercial Customer &amp; Loyalty App &#8226; Android
+    </text>
+
+    <!-- Subtle inner border -->
+    <rect x="1" y="1" width="1198" height="238" rx="13" ry="13" fill="none" stroke="#D4AF37" stroke-opacity="0.35" stroke-width="1.5" />
+  </g>
+</svg>
